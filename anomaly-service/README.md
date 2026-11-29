@@ -84,6 +84,38 @@ Nếu `fraud_pipeline` đã được cài trong environment, có thể bỏ `GAT
 được resolve theo vị trí module, không phụ thuộc thư mục chạy lệnh.
 Source GATv2 vẫn là dependency ngoài, cần cung cấp theo hướng dẫn trên.
 
+## Model bundle PaySim (tabular)
+
+Ngoài bundle GATv2, service nạp được bundle `paysim-tabular` (không cần torch, chỉ numpy). Service tự chọn
+predictor theo `family` trong `bundle.json`. Bundle đi kèm: `models/paysim-tabular-v1`.
+
+```env
+MODEL_BUNDLE_PATH=./models/paysim-tabular-v1
+```
+
+- Mô hình: Hist Gradient Boosting (200 cây), huấn luyện trên PaySim, chia 70/15/15 theo step, **không dùng số dư**.
+  Được chọn vì F1 validation cao nhất (0,529) trong 5 mô hình xuất được; F1 test 55,4%, Precision 83,3%, Recall 41,5%, AP 0,648.
+  Lý do chi tiết nằm trong `selection.json`. Số dư không có trong lịch sử `banking`, nên bundle dùng số dư sẽ bị từ chối khi nạp.
+- Đặc trưng dựng từ `TransferCreated` và các request trước tới cùng tài khoản đích: số tiền, giờ trong ngày (UTC+7), số giao dịch
+  nhận trong 1/24/168 giờ, tổng và trung bình số tiền, khoảng cách giờ tới giao dịch trước. Cửa sổ tính theo giờ và chỉ thấy các giờ
+  trước giờ của request, đúng như lúc huấn luyện.
+- Mọi giao dịch của app là TRANSFER nên các đặc trưng loại giao dịch cố định; số tiền VND được đưa thẳng vào mô hình
+  (PaySim không nêu đơn vị tiền). Đây là mô hình minh họa trên dữ liệu mô phỏng, không phải mô hình đã hiệu chỉnh cho ngân hàng thật.
+- Điểm là điểm có trọng số lớp, chưa phải xác suất gian lận đã hiệu chỉnh.
+
+Tạo lại bundle từ repo `GATv2` (nhánh `feat/bigdata-pipeline`, đã chạy `train` và `evaluate`):
+
+```bash
+python -m bigdata.run bundle --config configs/bigdata-no-balance.json \
+  --out ../anomaly/anomaly-service/models/paysim-tabular-v1 --model-version paysim-hgb-v1
+python -m bigdata.run golden --config configs/bigdata-no-balance.json \
+  --out ../anomaly/anomaly-service/tests/fixtures/paysim_golden.json
+```
+
+Bước `bundle` huấn luyện lại mô hình thắng với cùng seed, kiểm tra điểm trùng bước train và bộ đánh giá numpy trùng scikit-learn
+rồi mới ghi file. `tests/test_paysim_bundle_golden.py` đối chiếu đặc trưng dựng trực tiếp với bảng đặc trưng của Spark và điểm với điểm
+của bước train trên 24 giao dịch thật của PaySim.
+
 ## Cấu hình
 
 Copy `.env.example` and change the values for the environment where the worker
