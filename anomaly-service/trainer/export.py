@@ -9,6 +9,7 @@ import numpy as np
 KIND = ("logistic_regression", "random_forest", "hist_gradient_boosting")
 STEP_SECONDS = 3600
 UTC_OFFSET_HOURS = 7
+SERVER_BLOCK_SCORE = 0.7  # the server blocks above this; see riskassessment.RiskBlockScore
 
 
 def _pack(trees):
@@ -98,7 +99,12 @@ def write_bundle(out_dir, kind, model, names, scaler, threshold, model_version, 
         "model_kind": kind,
         "model_version": model_version,
         "feature_version": feature_version,
-        "threshold": threshold,
+        "threshold": SERVER_BLOCK_SCORE,
+        "calibration": {
+            "kind": "threshold-anchored-linear",
+            "raw_threshold": threshold,
+            "target_threshold": SERVER_BLOCK_SCORE,
+        },
         "created_at": datetime.now(timezone.utc).isoformat(),
         "files": {
             n: _sha256(out_dir / n) for n in ("model.npz", "preprocessing.json", "selection.json")

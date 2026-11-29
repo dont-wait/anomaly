@@ -4,12 +4,17 @@
  "model_kind": "hist_gradient_boosting",
  "model_version": "paysim-v1",
  "feature_version": "paysim-tabular-4d118bd511df",
- "threshold": 0.9894134394852683,
- "created_at": "2026-11-29T14:56:12.217074+00:00",
+ "threshold": 0.7,
+ "calibration": {
+  "kind": "threshold-anchored-linear",
+  "raw_threshold": 0.9894134394852683,
+  "target_threshold": 0.7
+ },
+ "created_at": "2026-11-29T15:54:15.544037+00:00",
  "files": {
   "model.npz": "5198d9455c5420d4d48d60c51832a188bbf208c2e70c8f37194e44d1ecd086c1",
   "preprocessing.json": "81c1b276caee30e868ecc3f43b9319d8e4d84235fffb2c8edccff1047252d5b5",
-  "selection.json": "a04b59eedebd3f288d35adef75bac6d55ab0cced6ac5d99ce43d7c3b4bc36305"
+  "selection.json": "eae3b494b42c6029ca1ba0056cf66a434cc055d5580a025db7f34a6d84175a6f"
  },
  "score_policy": "Class-weighted model score; not a calibrated fraud probability."
 }

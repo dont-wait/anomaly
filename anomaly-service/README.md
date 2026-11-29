@@ -101,7 +101,14 @@ MODEL_BUNDLE_PATH=./models/paysim-tabular-v1
   trước giờ của request, đúng như lúc huấn luyện.
 - Mọi giao dịch của app là TRANSFER nên các đặc trưng loại giao dịch cố định; số tiền VND được đưa thẳng vào mô hình
   (PaySim không nêu đơn vị tiền). Đây là mô hình minh họa trên dữ liệu mô phỏng, không phải mô hình đã hiệu chỉnh cho ngân hàng thật.
+- Điểm được **neo vào ngưỡng của server**: server chặn khi `risk_score > 0.7`, còn ngưỡng tối ưu của mô hình (F1 validation) nằm ở điểm thô 0,989.
+  Bundle ghi `calibration` (`raw_threshold`) và service xuất điểm đã ánh xạ đơn điệu, sao cho điểm thô ≥ ngưỡng thô đúng khi điểm xuất ≥ 0,7
+  (và > 0,7 khi server quyết định BLOCK). Thứ hạng giao dịch không đổi; `predicted_label` luôn khớp quyết định của server. Không có hiệu chỉnh
+  này, ngưỡng 0,7 sẽ chặn nhầm gấp nhiều lần (Precision 22% thay vì 82% trên tập test PaySim).
 - Điểm là điểm có trọng số lớp, chưa phải xác suất gian lận đã hiệu chỉnh.
+- `top_factors` và `scenarios` (trace-only, không ký) do `app/paysim_explain.py` sinh từ chính đầu vào của mô hình: số tiền, giờ trong ngày và lịch sử
+  của tài khoản nhận. Kịch bản: `RECEIVER_BURST`, `AMOUNT_SPIKE_VS_RECEIVER`, `LARGE_TO_NEW_RECEIVER`, `LARGE_AT_NIGHT`. Ngưỡng của luật là điểm khởi đầu,
+  chưa tinh chỉnh trên nhãn gian lận; lý do viết bằng tiếng Việt và trích số thật như đường GATv2.
 
 ## Huấn luyện trong anomaly-service
 

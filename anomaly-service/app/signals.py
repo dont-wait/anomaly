@@ -25,6 +25,10 @@ GATES = {
     "log_amount_to_type_mean": "type_mean_reference_reliable",
     "channel_prior_fraction": "has_previous",
     "hour_prior_fraction": "has_previous",
+    # PaySim tabular bundle
+    "log_steps_since_dst_previous": "has_dst_history",
+    "log_dst_prior_mean_amount": "has_dst_history",
+    "log_amount_to_dst_mean": "dst_mean_reference_reliable",
 }
 
 

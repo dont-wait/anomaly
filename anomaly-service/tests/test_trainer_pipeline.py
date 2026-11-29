@@ -185,9 +185,10 @@ def test_end_to_end_selection_writes_a_loadable_bundle(tmp_path):
     assert selection["selected"] == best and selection["selected_is_best_overall"]
     meta = json.loads((out / "bundle.json").read_text())
     assert meta["family"] == "paysim-tabular" and meta["model_version"] == "paysim-test"
-    assert PaySimBundle(out).threshold == pytest.approx(
+    assert PaySimBundle(out).raw_threshold == pytest.approx(
         selection["candidates"][best]["validation"]["threshold"]
     )
+    assert PaySimBundle(out).threshold == 0.7
 
 
 def test_gatv2_candidate_trains_and_scores_without_future_leakage(dataset):

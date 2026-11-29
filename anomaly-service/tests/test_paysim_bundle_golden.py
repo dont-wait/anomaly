@@ -45,7 +45,7 @@ def test_live_scores_match_the_train_stage_scores(bundle, golden):
 
 
 def test_golden_cases_cover_flagged_and_unflagged_transactions(bundle, golden):
-    flagged = [c["expected_score"] >= bundle.threshold for c in golden["cases"]]
+    flagged = [c["expected_score"] >= bundle.raw_threshold for c in golden["cases"]]
     assert any(flagged) and not all(flagged)
     assert any(len(c["prefix"]) >= 8 for c in golden["cases"])
 
@@ -66,4 +66,6 @@ def test_predictor_labels_follow_the_bundle_threshold(bundle, golden):
         assert (
             p.model_version == bundle.model_version and p.feature_version == bundle.feature_version
         )
-        assert p.predicted_label == int(case["expected_score"] >= bundle.threshold)
+        raw_label = int(case["expected_score"] >= bundle.raw_threshold)
+        assert p.predicted_label == raw_label == int(p.risk_score > 0.7)
+        assert p.threshold == 0.7 and 0 <= p.risk_score <= 1

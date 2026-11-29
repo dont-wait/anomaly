@@ -14,6 +14,7 @@ from pathlib import Path
 import numpy as np
 
 from .contracts import Prediction, PredictorResult
+from .paysim_explain import explain
 from .timeutil import microseconds
 
 STEP_US = 3_600_000_000
@@ -27,6 +28,7 @@ BALANCE_FEATURES = {
     "dest_balance_zero",
 }
 SUPPORTED_FAMILY = "paysim-tabular"
+CALIBRATION_EPSILON = 1e-6
 
 
 class BundleError(ValueError):
@@ -64,6 +66,10 @@ class PaySimBundle:
         self.model_version = self.meta["model_version"]
         self.feature_version = self.meta["feature_version"]
         self.threshold = float(self.meta["threshold"])
+        # Published scores are anchored so the model's best-F1 cut-off lands on `threshold`
+        # (the server blocks above 0.7). raw_threshold is the cut-off in raw model units.
+        calibration = self.meta.get("calibration")
+        self.raw_threshold = float(calibration["raw_threshold"]) if calibration else self.threshold
 
     def features(self, request, prefix):
         """Scaled float32 vector for a TransferCreated request given earlier transfer events."""
@@ -149,6 +155,17 @@ class PaySimBundle:
         return 1.0 / (1.0 + math.exp(-(float(a["baseline"][0]) + total)))
 
 
+def _calibrate(raw, raw_threshold, threshold):
+    """Monotone map of a raw score so raw >= raw_threshold exactly when the result >= threshold."""
+    if raw_threshold == threshold:
+        return raw
+    if raw >= raw_threshold:
+        span = max(1.0 - raw_threshold, 1e-12)
+        floor = threshold + CALIBRATION_EPSILON
+        return min(floor + (1.0 - floor) * (raw - raw_threshold) / span, 1.0)
+    return min(threshold * raw / raw_threshold, threshold - CALIBRATION_EPSILON)
+
+
 class PaySimBundlePredictor:
     """Same predict(event_id) contract as LocalBundlePredictor, for a PaySim tabular bundle."""
 
@@ -161,7 +178,10 @@ class PaySimBundlePredictor:
     def predict(self, event_id):
         request, prefix = self.history.read_request_and_prefix(event_id)
         x = self.bundle.features(request, prefix)
-        score = self.bundle.score(x)
+        raw = self.bundle.score(x)
+        b = self.bundle
+        score = _calibrate(raw, b.raw_threshold, b.threshold)
+        factors, scenarios = explain(b, x)
         transaction_id = request.get("transactionId") or request.get("transaction_id")
         payload = {
             "transaction_id": transaction_id,
@@ -171,7 +191,12 @@ class PaySimBundlePredictor:
             "model_version": self.bundle.model_version,
             "feature_version": self.bundle.feature_version,
         }
-        return PredictorResult(prediction=Prediction.from_payload(payload), request=request)
+        return PredictorResult(
+            prediction=Prediction.from_payload(payload),
+            request=request,
+            factors=factors,
+            scenarios=scenarios,
+        )
 
     def close(self):
         close = getattr(self.history, "close", None)
