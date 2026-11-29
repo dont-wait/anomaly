@@ -93,9 +93,9 @@ predictor theo `family` trong `bundle.json`. Bundle đi kèm: `models/paysim-tab
 MODEL_BUNDLE_PATH=./models/paysim-tabular-v1
 ```
 
-- Mô hình: Hist Gradient Boosting (200 cây), huấn luyện trên PaySim, chia 70/15/15 theo step, **không dùng số dư**.
-  Được chọn vì F1 validation cao nhất (0,529) trong 5 mô hình xuất được; F1 test 55,4%, Precision 83,3%, Recall 41,5%, AP 0,648.
-  Lý do chi tiết nằm trong `selection.json`. Số dư không có trong lịch sử `banking`, nên bundle dùng số dư sẽ bị từ chối khi nạp.
+- Mô hình: Hist Gradient Boosting (200 cây), huấn luyện bằng `trainer/` trên PaySim, chia 70/15/15 theo step, **không dùng số dư**.
+  Thắng cả 5 ứng viên theo F1 validation (HGB 0,529; Random Forest 0,420; Logistic Regression 0,416; Isolation Forest 0,293;
+  GATv2 0,102 sau 3 epoch, 0,111 sau 12 epoch); F1 test 55,4%, Precision 83,3%, Recall 41,5%, AP 0,648. Chi tiết trong `selection.json`. Số dư không có trong lịch sử `banking`, nên bundle dùng số dư sẽ bị từ chối khi nạp.
 - Đặc trưng dựng từ `TransferCreated` và các request trước tới cùng tài khoản đích: số tiền, giờ trong ngày (UTC+7), số giao dịch
   nhận trong 1/24/168 giờ, tổng và trung bình số tiền, khoảng cách giờ tới giao dịch trước. Cửa sổ tính theo giờ và chỉ thấy các giờ
   trước giờ của request, đúng như lúc huấn luyện.
@@ -103,18 +103,21 @@ MODEL_BUNDLE_PATH=./models/paysim-tabular-v1
   (PaySim không nêu đơn vị tiền). Đây là mô hình minh họa trên dữ liệu mô phỏng, không phải mô hình đã hiệu chỉnh cho ngân hàng thật.
 - Điểm là điểm có trọng số lớp, chưa phải xác suất gian lận đã hiệu chỉnh.
 
-Tạo lại bundle từ repo `GATv2` (nhánh `feat/bigdata-pipeline`, đã chạy `train` và `evaluate`):
+## Huấn luyện trong anomaly-service
+
+Toàn bộ huấn luyện nằm trong gói `trainer/` của service này (không cần Spark, GATv2 repo hay kafka-learning):
 
 ```bash
-python -m bigdata.run bundle --config configs/bigdata-no-balance.json \
-  --out ../anomaly/anomaly-service/models/paysim-tabular-v1 --model-version paysim-hgb-v1
-python -m bigdata.run golden --config configs/bigdata-no-balance.json \
-  --out ../anomaly/anomaly-service/tests/fixtures/paysim_golden.json
+pip install -e '.[train]'    # pandas, scikit-learn; GATv2 cần thêm torch (đã có trong dependencies)
+python -m trainer --csv /path/PS_20174392719_1491204439457_log.csv --out models/paysim-tabular-v1 --version paysim-v1
 ```
 
-Bước `bundle` huấn luyện lại mô hình thắng với cùng seed, kiểm tra điểm trùng bước train và bộ đánh giá numpy trùng scikit-learn
-rồi mới ghi file. `tests/test_paysim_bundle_golden.py` đối chiếu đặc trưng dựng trực tiếp với bảng đặc trưng của Spark và điểm với điểm
-của bước train trên 24 giao dịch thật của PaySim.
+Luồng: đọc CSV (kiểm SHA256 và từng dòng) → chia 70/15/15 theo step → dựng đặc trưng nhân quả bằng numpy → huấn luyện
+Logistic Regression, Random Forest, Hist Gradient Boosting, Isolation Forest và GATv2 (đồ thị cửa sổ 5 step) → chọn mô hình
+theo **F1 trên validation** (test không dùng để chọn) → xuất mô hình servable tốt nhất thành bundle numpy → kiểm tra
+`app.paysim_model` tái tạo đúng điểm của scikit-learn trước khi giữ bundle. `selection.json` ghi chỉ số của mọi ứng viên.
+GATv2 là ứng viên để so sánh; nếu nó thắng mà chưa có định dạng bundle, `selection.json` ghi rõ và bundle vẫn là mô hình
+servable tốt nhất.
 
 ## Cấu hình
 

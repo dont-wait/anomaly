@@ -16,6 +16,10 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
+train = [
+  "pandas>=2.2,<3.0",
+  "scikit-learn>=1.5",
+]
 dev = [
   "pytest>=8.4,<9.0",
   "ruff>=0.12,<0.13",
@@ -30,7 +34,7 @@ build-backend = "setuptools.build_meta"
 
 [tool.setuptools.packages.find]
 where = ["."]
-include = ["app*"]
+include = ["app*", "trainer*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

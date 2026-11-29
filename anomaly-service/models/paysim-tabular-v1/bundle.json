@@ -2,14 +2,14 @@
  "schema_version": 1,
  "family": "paysim-tabular",
  "model_kind": "hist_gradient_boosting",
- "model_version": "paysim-hgb-v1",
+ "model_version": "paysim-v1",
  "feature_version": "paysim-tabular-4d118bd511df",
  "threshold": 0.9894134394852683,
- "created_at": "2026-11-29T14:33:04.727667+00:00",
+ "created_at": "2026-11-29T14:56:12.217074+00:00",
  "files": {
   "model.npz": "5198d9455c5420d4d48d60c51832a188bbf208c2e70c8f37194e44d1ecd086c1",
-  "preprocessing.json": "793f2958efdc18e9440eb035aa958c631e55e14299a17cc1f4c9d4fcd9cb3f60",
-  "selection.json": "c8203301f719ff7f967c19fe16df551103356e2de3c3547ce3c76780b9c9d45d"
+  "preprocessing.json": "81c1b276caee30e868ecc3f43b9319d8e4d84235fffb2c8edccff1047252d5b5",
+  "selection.json": "a04b59eedebd3f288d35adef75bac6d55ab0cced6ac5d99ce43d7c3b4bc36305"
  },
  "score_policy": "Class-weighted model score; not a calibrated fraud probability."
 }

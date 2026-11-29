@@ -23,60 +23,51 @@
  ],
  "scaler": {
   "log_amount": {
-   "mean": 10.84495227853678,
-   "std": 1.8127510471399986
+   "mean": 10.844952278536882,
+   "std": 1.8127510471400061
   },
   "log_dst_count_1h": {
-   "mean": 0.07145125716352986,
-   "std": 0.25203402847874573
+   "mean": 0.07145125716357859,
+   "std": 0.2520340284787458
   },
   "log_dst_count_24h": {
-   "mean": 0.44177561426968737,
-   "std": 0.6578796226513645
+   "mean": 0.44177561426870465,
+   "std": 0.6578796226513668
   },
   "log_dst_count_168h": {
-   "mean": 1.0044416599877444,
-   "std": 1.0257624478481107
+   "mean": 1.0044416599858368,
+   "std": 1.0257624478481109
   },
   "log_dst_history_count": {
-   "mean": 1.109241990406539,
-   "std": 1.150829292037574
+   "mean": 1.1092419904048265,
+   "std": 1.1508292920375733
   },
   "log_steps_since_dst_previous": {
-   "mean": 1.4252926006145952,
-   "std": 1.5708089555707214
+   "mean": 1.4252926006135938,
+   "std": 1.57080895557072
   },
   "log_dst_prior_amount_sum": {
-   "mean": 7.854289477652775,
-   "std": 6.969738343863376
+   "mean": 7.854289477657077,
+   "std": 6.969738343857797
   },
   "log_dst_prior_mean_amount": {
-   "mean": 6.87618740473234,
-   "std": 6.0562394903506425
+   "mean": 6.876187404736668,
+   "std": 6.0562394903449475
   },
   "log_amount_to_dst_mean": {
-   "mean": 0.22628593530627816,
-   "std": 0.42722429513690835
+   "mean": 0.22628593530627328,
+   "std": 0.4272242951369044
   }
  },
  "features": {
-  "use_balances": false,
   "windows_steps": [
    1,
    24,
    168
   ],
-  "min_history": 5
+  "min_history": 5,
+  "use_balances": false
  },
  "step_seconds": 3600,
- "utc_offset_hours": 7,
- "transaction_types": [
-  "TRANSFER",
-  "CASH_IN",
-  "CASH_OUT",
-  "PAYMENT",
-  "DEBIT"
- ],
- "fit_split": "train",
- "fit_count": 6082007
+ "utc_offset_hours": 7
 }
