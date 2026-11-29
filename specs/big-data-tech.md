@@ -27,7 +27,7 @@ Không nằm trong phạm vi: thay đổi huấn luyện GATv2, Kafka/Spark Stre
 | Cột: `step, type, amount, nameOrig, oldbalanceOrg, newbalanceOrig, nameDest, oldbalanceDest, newbalanceDest, isFraud, isFlaggedFraud` | Không có id giao dịch: `transaction_id` là số thứ tự dòng (0-based) trong file |
 | `step` = 1 giờ mô phỏng (1..743), không có timestamp trong step | Mọi cửa sổ tính theo step và kết thúc ở step−1; các dòng cùng step thấy cùng lịch sử |
 | Gian lận 8.213 / 6.362.620 (0,13%), chỉ ở `TRANSFER` (4.097) và `CASH_OUT` (4.116) | Mất cân bằng nặng hơn nhiều so với bộ cũ (2%); dùng trọng số lớp, AP và F1 |
-| 6.353.307 `nameOrig` phân biệt trên 6.362.620 dòng (99,86% chỉ xuất hiện một lần) | Lịch sử tài khoản nguồn gần như rỗng; lịch sử dựng ở phía nhận (`nameDest`, 2.722.362 giá trị) |
+| 6.353.307 `nameOrig` phân biệt trên 6.362.620 dòng (6.344.009 tài khoản, tức 99,85%, chỉ xuất hiện một lần) | Lịch sử tài khoản nguồn gần như rỗng; lịch sử dựng ở phía nhận (`nameDest`, 2.722.362 giá trị) |
 | `nameDest` bắt đầu bằng `M` là merchant | Đặc trưng `dest_is_merchant` |
 | 16 dòng có `amount = 0` (đều là gian lận), `isFlaggedFraud` chỉ có 16 dòng | Giữ `amount ≥ 0`; không dùng `isFlaggedFraud` làm đặc trưng |
 | Không có kênh, thiết bị, nền tảng | Không có đặc trưng `new_device`, `channel_*` |
