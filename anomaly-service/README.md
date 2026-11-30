@@ -110,6 +110,21 @@ MODEL_BUNDLE_PATH=./models/paysim-tabular-v1
   của tài khoản nhận. Kịch bản: `RECEIVER_BURST`, `AMOUNT_SPIKE_VS_RECEIVER`, `LARGE_TO_NEW_RECEIVER`, `LARGE_AT_NIGHT`. Ngưỡng của luật là điểm khởi đầu,
   chưa tinh chỉnh trên nhãn gian lận; lý do viết bằng tiếng Việt và trích số thật như đường GATv2.
 
+### Đã chạy end-to-end (30/11/2026)
+
+Stack `server/docker-compose.yml --profile app` + `anomaly-service` chạy trên host với `MODEL_BUNDLE_PATH=./models/paysim-tabular-v1`
+(không chạy `consumer-mock`). Seed bằng `go run ./cmd/seed` (`APP_ENV=development SEED_DEMO_ENABLED=true`); đăng nhập bằng `cccdNumber`.
+
+| Giao dịch (demo.customer chuyển) | Điểm | Kết quả |
+|---|---:|---|
+| 5 triệu tới `admin.staff` (đã có lịch sử nhận) | 0,0024 | ALLOW, `success` |
+| 20–100 triệu tới `admin.staff` | 0,0009 | ALLOW |
+| 10 triệu tới tài khoản mới chưa có lịch sử | 0,700001 | BLOCK, `failed`; alert có `topFactors` và `LARGE_TO_NEW_RECEIVER` |
+
+`GET /api/admin/risk-assessments/transactions/{id}` trả đủ `riskScore`, `decisionReason`, `topFactors`, `scenarios` và `modelVersion = paysim-v1`; số alert chưa xử lý là 1.
+Nhận xét: mô hình coi người nhận **chưa có lịch sử** là tín hiệu mạnh (ban ngày, người nhận chưa từng nhận tiền đã chạm ngưỡng), còn người nhận đã có lịch sử
+thì điểm rất thấp kể cả số tiền lớn, vì PaySim không có gian lận kiểu đó ở các tài khoản đã hoạt động. Số tiền trong lý do có thể lệch 1 đơn vị do float32.
+
 ## Huấn luyện trong anomaly-service
 
 Toàn bộ huấn luyện nằm trong gói `trainer/` của service này (không cần Spark, GATv2 repo hay kafka-learning):
