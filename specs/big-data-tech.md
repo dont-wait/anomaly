@@ -180,12 +180,14 @@ Kết quả trên tập test (ngưỡng chọn trên validation). Test có 89.46
 
 | Mô hình | Precision | Recall | F1 | AP | ROC-AUC |
 |---|---:|---:|---:|---:|---:|
+| Hist Gradient Boosting (scikit-learn) | 83,31% | 41,45% | 55,36% | 0,6482 | 0,9670 |
 | Random Forest (Spark MLlib) | 41,55% | 74,04% | 53,23% | 0,5116 | 0,9689 |
 | Random Forest (scikit-learn) | 44,36% | 63,18% | 52,13% | 0,5213 | 0,9660 |
+| Gradient Boosted Trees (Spark MLlib) | 69,01% | 40,02% | 50,66% | 0,5348 | 0,9674 |
 | Logistic Regression (scikit-learn) | 60,06% | 32,91% | 42,52% | 0,3889 | 0,9275 |
 | Logistic Regression (Spark MLlib) | 62,15% | 32,27% | 42,48% | 0,3922 | 0,9281 |
 | Isolation Forest (scikit-learn) | 43,62% | 23,48% | 30,53% | 0,2330 | 0,8655 |
-| GATv2 window 5 step (tham chiếu) | 21,67% | 17,81% | 19,55% | 0,1321 | 0,8855 |
+| GATv2 (anomaly-service, cửa sổ 5 step, 3 epoch) | 20,69% | 13,98% | 16,68% | 0,1271 | 0,8871 |
 
 **Có số dư trước giao dịch (26 đặc trưng)**
 
@@ -204,11 +206,23 @@ Nhận xét:
 - Không dùng số dư, Random Forest đạt F1 khoảng 0,52–0,53, cao hơn GATv2 tham chiếu (0,196). Hai bên khác nhau cả về đặc trưng lẫn cách xây lịch sử, nên đây là so sánh giữa hai pipeline chứ không phải một ablation.
 - Isolation Forest kém nhất khi không có nhãn; kém hơn khi thêm số dư (F1 16,93% so với 30,53%). Đây là kết quả hợp lệ, không chỉnh để "đẹp" hơn.
 
-## 11. Rủi ro và quyết định
+## 11. Huấn luyện và đóng gói trong anomaly-service
+
+Nhánh Big Data (Spark, HDFS) dùng để phân tích và so sánh ở quy mô lớn; **mô hình phục vụ demo được huấn luyện trong `anomaly/anomaly-service`** (gói `trainer/`, `python -m trainer --csv <PaySim> --out models/paysim-tabular-v1`), không phụ thuộc repo `GATv2` hay `kafka-learning`.
+
+- Pipeline: đọc CSV (kiểm SHA256) → chia 70/15/15 theo step → đặc trưng nhân quả bằng numpy (cùng định nghĩa 20 đặc trưng không số dư) → Logistic Regression, Random Forest, Hist Gradient Boosting, Isolation Forest, GATv2 (PyTorch, cửa sổ 5 step) → chọn theo **F1 validation** → xuất bundle numpy → kiểm tra `app.paysim_model` tái tạo điểm scikit-learn. Chạy đủ 6,36 triệu dòng khoảng 4,5 phút trên CPU.
+- Kết quả chọn: Hist Gradient Boosting thắng (F1 validation 0,529; Random Forest 0,420; Logistic Regression 0,416; Isolation Forest 0,293; GATv2 0,102). Test: F1 55,4%, Precision 83,3%, Recall 41,5%, AP 0,648. GATv2 12 epoch chỉ đạt F1 validation 0,111.
+- Số dư không có trong lịch sử `banking` nên bundle dùng cấu hình không số dư; bundle cần số dư bị từ chối khi nạp.
+- Điểm xuất được neo vào ngưỡng chặn của server (`risk_score > 0.7`, ngưỡng thô tối ưu 0,989) bằng phép ánh xạ đơn điệu, để nhãn dự đoán khớp quyết định BLOCK; không neo thì Precision trên test chỉ 22% thay vì 82%.
+- `top_factors` và `scenarios` (RECEIVER_BURST, AMOUNT_SPIKE_VS_RECEIVER, LARGE_TO_NEW_RECEIVER, LARGE_AT_NIGHT) sinh từ đầu vào của mô hình, tiếng Việt, trace-only.
+- Kiểm chứng: 24 giao dịch PaySim thật khớp bảng đặc trưng Spark và điểm bước train; 25 sự kiện đã ký được mã Go của server chấp nhận và BLOCK khớp nhãn. Chưa chạy end-to-end với Kafka, EventStoreDB và server thật.
+- Code và tài liệu: PR dont-wait/anomaly#238.
+
+## 12. Rủi ro và quyết định
 
 - **Số dư và rò rỉ:** chỉ dùng `oldbalance*` (biết trước giao dịch), không dùng `newbalance*`. Vẫn coi kết quả "có số dư" là phụ thuộc đặc tính bộ mô phỏng; báo cáo luôn kèm bản không dùng số dư.
 - **Tập test nhỏ và lệch:** 89.466 dòng, 1,40% gian lận so với 0,10% ở train, vì PaySim dồn phần lớn giao dịch vào các step đầu. Chia 70/15/15 theo step chứ không theo số dòng để giữ trục thời gian; chỉ số có phương sai lớn.
 - **Bộ nhớ:** máy 15 GB. `float32`, `subsamplingRate`/`max_samples`, driver 5g; `toPandas()` chỉ chạy trên bảng đặc trưng.
 - **Ngưỡng và mất cân bằng:** dùng AP và F1 thay accuracy.
 - **Dữ liệu mô phỏng:** nhãn do bộ sinh tạo nên chỉ số không chứng minh tổng quát hóa; một seed, một lần chạy.
-- **Báo cáo docx:** các bản `NguyenTanSang_PhanKhacDuyThuc_v*.docx` hiện mô tả bộ dữ liệu tự sinh cũ và cần dựng lại theo mục 10.
+- **Báo cáo docx:** `NguyenTanSang_PhanKhacDuyThuc_v6.docx` mô tả PaySim, kết quả mục 10 và việc đóng gói ở mục 11.
