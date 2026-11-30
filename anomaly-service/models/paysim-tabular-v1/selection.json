@@ -1,0 +1,230 @@
+{
+ "rule": "highest F1 on validation; threshold = best-F1 threshold on validation; test is never used to choose",
+ "best_overall": "hist_gradient_boosting",
+ "selected": "hist_gradient_boosting",
+ "selected_is_best_overall": true,
+ "note": null,
+ "candidates": {
+  "logistic_regression": {
+   "validation": {
+    "threshold": 0.9679911136627197,
+    "precision": 0.5230769230769231,
+    "recall": 0.34576271186440677,
+    "f1": 0.4163265306122449,
+    "average_precision": 0.36903180815835046,
+    "roc_auc": 0.9459403765310532,
+    "tp": 408,
+    "fp": 372,
+    "fn": 772,
+    "tn": 189595
+   },
+   "test": {
+    "threshold": 0.9679911136627197,
+    "precision": 0.605925925925926,
+    "recall": 0.3266773162939297,
+    "f1": 0.4244940321743643,
+    "average_precision": 0.3889246642862651,
+    "roc_auc": 0.9275126288518096,
+    "tp": 409,
+    "fp": 266,
+    "fn": 843,
+    "tn": 87948
+   },
+   "train_seconds": 9.7,
+   "servable": true
+  },
+  "random_forest": {
+   "validation": {
+    "threshold": 0.7685715731310355,
+    "precision": 0.325139146567718,
+    "recall": 0.5940677966101695,
+    "f1": 0.42026378896882494,
+    "average_precision": 0.4260596276384481,
+    "roc_auc": 0.9703748367356936,
+    "tp": 701,
+    "fp": 1455,
+    "fn": 479,
+    "tn": 188512
+   },
+   "test": {
+    "threshold": 0.7685715731310355,
+    "precision": 0.4593908629441624,
+    "recall": 0.5782747603833865,
+    "f1": 0.512022630834512,
+    "average_precision": 0.5219257588405122,
+    "roc_auc": 0.9660545168223282,
+    "tp": 724,
+    "fp": 852,
+    "fn": 528,
+    "tn": 87362
+   },
+   "train_seconds": 102.8,
+   "servable": true
+  },
+  "hist_gradient_boosting": {
+   "validation": {
+    "threshold": 0.9894134394852683,
+    "precision": 0.6247113163972287,
+    "recall": 0.45847457627118643,
+    "f1": 0.5288367546432062,
+    "average_precision": 0.540667883222884,
+    "roc_auc": 0.9723655415441023,
+    "tp": 541,
+    "fp": 325,
+    "fn": 639,
+    "tn": 189642
+   },
+   "test": {
+    "threshold": 0.9894134394852683,
+    "precision": 0.8330658105939005,
+    "recall": 0.4145367412140575,
+    "f1": 0.5536,
+    "average_precision": 0.6482343715829013,
+    "roc_auc": 0.9670361597425257,
+    "tp": 519,
+    "fp": 104,
+    "fn": 733,
+    "tn": 88110
+   },
+   "train_seconds": 45.5,
+   "servable": true
+  },
+  "isolation_forest": {
+   "validation": {
+    "threshold": 0.7041807374715302,
+    "precision": 0.3396648044692737,
+    "recall": 0.2576271186440678,
+    "f1": 0.29301204819277105,
+    "average_precision": 0.1809087760708812,
+    "roc_auc": 0.8828017297027414,
+    "tp": 304,
+    "fp": 591,
+    "fn": 876,
+    "tn": 189376
+   },
+   "test": {
+    "threshold": 0.7041807374715302,
+    "precision": 0.4362017804154303,
+    "recall": 0.23482428115015974,
+    "f1": 0.3052959501557632,
+    "average_precision": 0.23299440499251056,
+    "roc_auc": 0.8655461484491931,
+    "tp": 294,
+    "fp": 380,
+    "fn": 958,
+    "tn": 87834
+   },
+   "train_seconds": 9.7,
+   "servable": false
+  },
+  "gatv2": {
+   "validation": {
+    "threshold": 0.9984739422798157,
+    "precision": 0.12531017369727046,
+    "recall": 0.08559322033898305,
+    "f1": 0.10171198388721045,
+    "average_precision": 0.05400147680916253,
+    "roc_auc": 0.8960464230495698,
+    "tp": 101,
+    "fp": 705,
+    "fn": 1079,
+    "tn": 189262
+   },
+   "test": {
+    "threshold": 0.9984739422798157,
+    "precision": 0.20685579196217493,
+    "recall": 0.13977635782747605,
+    "f1": 0.16682554814108677,
+    "average_precision": 0.12709215746475125,
+    "roc_auc": 0.8871098871094117,
+    "tp": 175,
+    "fp": 671,
+    "fn": 1077,
+    "tn": 87543
+   },
+   "train_seconds": 79.8,
+   "servable": false
+  }
+ },
+ "extra": {
+  "gatv2": {
+   "best_epoch": 3,
+   "history": [
+    {
+     "epoch": 1,
+     "train_loss": 2.773851821048615,
+     "validation_ap": 0.052513034076895386,
+     "seconds": 25.7
+    },
+    {
+     "epoch": 2,
+     "train_loss": 1.5038523111886417,
+     "validation_ap": 0.05323860474515018,
+     "seconds": 25.6
+    },
+    {
+     "epoch": 3,
+     "train_loss": 1.4052747119862872,
+     "validation_ap": 0.05400147680916253,
+     "seconds": 25.5
+    }
+   ],
+   "window_steps": 5,
+   "negatives_per_positive": 20,
+   "sampled_rows": 121401
+  }
+ },
+ "features": [
+  "log_amount",
+  "hour_sin",
+  "hour_cos",
+  "dest_is_merchant",
+  "log_dst_count_1h",
+  "log_dst_count_24h",
+  "log_dst_count_168h",
+  "log_dst_history_count",
+  "has_dst_history",
+  "log_steps_since_dst_previous",
+  "log_dst_prior_amount_sum",
+  "log_dst_prior_mean_amount",
+  "log_amount_to_dst_mean",
+  "dst_mean_reference_reliable",
+  "type_TRANSFER",
+  "type_CASH_IN",
+  "type_CASH_OUT",
+  "type_PAYMENT",
+  "type_DEBIT",
+  "type_unknown"
+ ],
+ "dataset": "PaySim PS_20174392719_1491204439457_log.csv",
+ "split_by_step": {
+  "train": [
+   1,
+   520
+  ],
+  "validation": [
+   521,
+   631
+  ],
+  "test": [
+   632,
+   743
+  ]
+ },
+ "rows": 6362620,
+ "fraud_rows": 8213,
+ "use_balances": false,
+ "params": {
+  "seed": 42,
+  "rf_trees": 100,
+  "rf_depth": 12,
+  "rf_leaf": 5,
+  "rf_max_samples": 0.2,
+  "hgb_iter": 200,
+  "hgb_lr": 0.1,
+  "hgb_leaves": 31,
+  "hgb_l2": 1.0,
+  "if_trees": 200,
+  "if_fit_sample": 500000
+ }
+}

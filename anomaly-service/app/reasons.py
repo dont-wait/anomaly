@@ -12,6 +12,7 @@ import math
 
 WINDOWS = {"120s": "2 phút", "300s": "5 phút", "3600s": "1 giờ", "86400s": "24 giờ"}
 NEIGHBOURHOOD = "10 phút"
+DST_WINDOWS = {"1h": "1 giờ", "24h": "24 giờ", "168h": "7 ngày"}
 
 # feature -> (sentence when z > 0, sentence when z < 0), used when no real quantity helps.
 NUMERIC = {
@@ -50,6 +51,38 @@ NUMERIC = {
     "log_src_transfer_attempt_count": (
         "Tài khoản nguồn có nhiều yêu cầu chuyển đi trong thời gian ngắn",
         "Tài khoản nguồn gần đây không có yêu cầu chuyển đi nào",
+    ),
+    "log_dst_count_1h": (
+        "Tài khoản nhận vừa nhận nhiều yêu cầu chuyển tiền trong 1 giờ",
+        "Tài khoản nhận không có yêu cầu nào trong 1 giờ trước",
+    ),
+    "log_dst_count_24h": (
+        "Tài khoản nhận nhận nhiều yêu cầu chuyển tiền trong 24 giờ",
+        "Tài khoản nhận ít được chuyển tiền đến trong 24 giờ",
+    ),
+    "log_dst_count_168h": (
+        "Tài khoản nhận nhận nhiều yêu cầu chuyển tiền trong 7 ngày",
+        "Tài khoản nhận ít được chuyển tiền đến trong 7 ngày",
+    ),
+    "log_dst_history_count": (
+        "Tài khoản nhận có nhiều giao dịch đến hơn bình thường",
+        "Tài khoản nhận có rất ít giao dịch đến trước đó",
+    ),
+    "log_steps_since_dst_previous": (
+        "Tài khoản nhận lâu rồi mới nhận tiền trở lại",
+        "Tài khoản nhận vừa nhận tiền ngay trước đó",
+    ),
+    "log_dst_prior_amount_sum": (
+        "Tài khoản nhận đã nhận tổng số tiền lớn hơn bình thường",
+        "Tài khoản nhận gần như chưa nhận tiền",
+    ),
+    "log_dst_prior_mean_amount": (
+        "Các khoản đã chuyển tới tài khoản nhận lớn hơn bình thường",
+        "Các khoản đã chuyển tới tài khoản nhận nhỏ hơn bình thường",
+    ),
+    "log_amount_to_dst_mean": (
+        "Số tiền gấp nhiều lần mức trung bình đã chuyển tới tài khoản nhận",
+        "Số tiền thấp hơn nhiều so với mức trung bình đã chuyển tới tài khoản nhận",
     ),
     "hour_sin": ("Giờ giao dịch bất thường", "Giờ giao dịch bất thường"),
     "hour_cos": ("Giờ giao dịch bất thường", "Giờ giao dịch bất thường"),
@@ -96,6 +129,20 @@ def _quantified(feature, z_score, signals):
     if feature == "log_amount":
         direction = "lớn" if z_score > 0 else "nhỏ"
         return f"Số tiền chuyển {fmt_amount(qty)} {direction} hơn mức thông thường"
+    if feature.startswith("log_dst_count_"):
+        window = DST_WINDOWS.get(feature.rsplit("_", 1)[-1])
+        if window:
+            return f"Tài khoản nhận đã nhận {qty:.0f} yêu cầu chuyển tiền trong {window} trước đó"
+    if feature == "log_dst_history_count":
+        return f"Tài khoản nhận đã có {qty:.0f} yêu cầu chuyển tiền đến trước đó"
+    if feature == "log_steps_since_dst_previous":
+        return f"Tài khoản nhận nhận tiền lần trước cách đây {qty:.0f} giờ"
+    if feature == "log_dst_prior_amount_sum":
+        return f"Tài khoản nhận đã nhận tổng {fmt_amount(qty)} trước đó"
+    if feature == "log_dst_prior_mean_amount":
+        return f"Trung bình mỗi khoản chuyển tới tài khoản nhận là {fmt_amount(qty)}"
+    if feature == "log_amount_to_dst_mean":
+        return f"Số tiền gấp {qty:.1f} lần mức trung bình đã chuyển tới tài khoản nhận"
     if feature == "log_amount_to_type_median":
         return f"Số tiền gấp {qty:.1f} lần mức trung vị 30 ngày của các giao dịch cùng loại"
     if feature == "log_amount_to_type_mean":

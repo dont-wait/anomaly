@@ -1,0 +1,73 @@
+{
+ "feature_names": [
+  "log_amount",
+  "hour_sin",
+  "hour_cos",
+  "dest_is_merchant",
+  "log_dst_count_1h",
+  "log_dst_count_24h",
+  "log_dst_count_168h",
+  "log_dst_history_count",
+  "has_dst_history",
+  "log_steps_since_dst_previous",
+  "log_dst_prior_amount_sum",
+  "log_dst_prior_mean_amount",
+  "log_amount_to_dst_mean",
+  "dst_mean_reference_reliable",
+  "type_TRANSFER",
+  "type_CASH_IN",
+  "type_CASH_OUT",
+  "type_PAYMENT",
+  "type_DEBIT",
+  "type_unknown"
+ ],
+ "scaler": {
+  "log_amount": {
+   "mean": 10.844952278536882,
+   "std": 1.8127510471400061
+  },
+  "log_dst_count_1h": {
+   "mean": 0.07145125716357859,
+   "std": 0.2520340284787458
+  },
+  "log_dst_count_24h": {
+   "mean": 0.44177561426870465,
+   "std": 0.6578796226513668
+  },
+  "log_dst_count_168h": {
+   "mean": 1.0044416599858368,
+   "std": 1.0257624478481109
+  },
+  "log_dst_history_count": {
+   "mean": 1.1092419904048265,
+   "std": 1.1508292920375733
+  },
+  "log_steps_since_dst_previous": {
+   "mean": 1.4252926006135938,
+   "std": 1.57080895557072
+  },
+  "log_dst_prior_amount_sum": {
+   "mean": 7.854289477657077,
+   "std": 6.969738343857797
+  },
+  "log_dst_prior_mean_amount": {
+   "mean": 6.876187404736668,
+   "std": 6.0562394903449475
+  },
+  "log_amount_to_dst_mean": {
+   "mean": 0.22628593530627328,
+   "std": 0.4272242951369044
+  }
+ },
+ "features": {
+  "windows_steps": [
+   1,
+   24,
+   168
+  ],
+  "min_history": 5,
+  "use_balances": false
+ },
+ "step_seconds": 3600,
+ "utc_offset_hours": 7
+}

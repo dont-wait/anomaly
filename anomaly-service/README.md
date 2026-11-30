@@ -84,6 +84,63 @@ Nếu `fraud_pipeline` đã được cài trong environment, có thể bỏ `GAT
 được resolve theo vị trí module, không phụ thuộc thư mục chạy lệnh.
 Source GATv2 vẫn là dependency ngoài, cần cung cấp theo hướng dẫn trên.
 
+## Model bundle PaySim (tabular)
+
+Ngoài bundle GATv2, service nạp được bundle `paysim-tabular` (không cần torch, chỉ numpy). Service tự chọn
+predictor theo `family` trong `bundle.json`. Bundle đi kèm: `models/paysim-tabular-v1`.
+
+```env
+MODEL_BUNDLE_PATH=./models/paysim-tabular-v1
+```
+
+- Mô hình: Hist Gradient Boosting (200 cây), huấn luyện bằng `trainer/` trên PaySim, chia 70/15/15 theo step, **không dùng số dư**.
+  Thắng cả 5 ứng viên theo F1 validation (HGB 0,529; Random Forest 0,420; Logistic Regression 0,416; Isolation Forest 0,293;
+  GATv2 0,102 sau 3 epoch, 0,111 sau 12 epoch); F1 test 55,4%, Precision 83,3%, Recall 41,5%, AP 0,648. Chi tiết trong `selection.json`. Số dư không có trong lịch sử `banking`, nên bundle dùng số dư sẽ bị từ chối khi nạp.
+- Đặc trưng dựng từ `TransferCreated` và các request trước tới cùng tài khoản đích: số tiền, giờ trong ngày (UTC+7), số giao dịch
+  nhận trong 1/24/168 giờ, tổng và trung bình số tiền, khoảng cách giờ tới giao dịch trước. Cửa sổ tính theo giờ và chỉ thấy các giờ
+  trước giờ của request, đúng như lúc huấn luyện.
+- Mọi giao dịch của app là TRANSFER nên các đặc trưng loại giao dịch cố định; số tiền VND được đưa thẳng vào mô hình
+  (PaySim không nêu đơn vị tiền). Đây là mô hình minh họa trên dữ liệu mô phỏng, không phải mô hình đã hiệu chỉnh cho ngân hàng thật.
+- Điểm được **neo vào ngưỡng của server**: server chặn khi `risk_score > 0.7`, còn ngưỡng tối ưu của mô hình (F1 validation) nằm ở điểm thô 0,989.
+  Bundle ghi `calibration` (`raw_threshold`) và service xuất điểm đã ánh xạ đơn điệu, sao cho điểm thô ≥ ngưỡng thô đúng khi điểm xuất ≥ 0,7
+  (và > 0,7 khi server quyết định BLOCK). Thứ hạng giao dịch không đổi; `predicted_label` luôn khớp quyết định của server. Không có hiệu chỉnh
+  này, ngưỡng 0,7 sẽ chặn nhầm gấp nhiều lần (Precision 22% thay vì 82% trên tập test PaySim).
+- Điểm là điểm có trọng số lớp, chưa phải xác suất gian lận đã hiệu chỉnh.
+- `top_factors` và `scenarios` (trace-only, không ký) do `app/paysim_explain.py` sinh từ chính đầu vào của mô hình: số tiền, giờ trong ngày và lịch sử
+  của tài khoản nhận. Kịch bản: `RECEIVER_BURST`, `AMOUNT_SPIKE_VS_RECEIVER`, `LARGE_TO_NEW_RECEIVER`, `LARGE_AT_NIGHT`. Ngưỡng của luật là điểm khởi đầu,
+  chưa tinh chỉnh trên nhãn gian lận; lý do viết bằng tiếng Việt và trích số thật như đường GATv2.
+
+### Đã chạy end-to-end (30/11/2026)
+
+Stack `server/docker-compose.yml --profile app` + `anomaly-service` chạy trên host với `MODEL_BUNDLE_PATH=./models/paysim-tabular-v1`
+(không chạy `consumer-mock`). Seed bằng `go run ./cmd/seed` (`APP_ENV=development SEED_DEMO_ENABLED=true`); đăng nhập bằng `cccdNumber`.
+
+| Giao dịch (demo.customer chuyển) | Điểm | Kết quả |
+|---|---:|---|
+| 5 triệu tới `admin.staff` (đã có lịch sử nhận) | 0,0024 | ALLOW, `success` |
+| 20–100 triệu tới `admin.staff` | 0,0009 | ALLOW |
+| 10 triệu tới tài khoản mới chưa có lịch sử | 0,700001 | BLOCK, `failed`; alert có `topFactors` và `LARGE_TO_NEW_RECEIVER` |
+
+`GET /api/admin/risk-assessments/transactions/{id}` trả đủ `riskScore`, `decisionReason`, `topFactors`, `scenarios` và `modelVersion = paysim-v1`; số alert chưa xử lý là 1.
+Nhận xét: mô hình coi người nhận **chưa có lịch sử** là tín hiệu mạnh (ban ngày, người nhận chưa từng nhận tiền đã chạm ngưỡng), còn người nhận đã có lịch sử
+thì điểm rất thấp kể cả số tiền lớn, vì PaySim không có gian lận kiểu đó ở các tài khoản đã hoạt động. Số tiền trong lý do có thể lệch 1 đơn vị do float32.
+
+## Huấn luyện trong anomaly-service
+
+Toàn bộ huấn luyện nằm trong gói `trainer/` của service này (không cần Spark, GATv2 repo hay kafka-learning):
+
+```bash
+pip install -e '.[train]'    # pandas, scikit-learn; GATv2 cần thêm torch (đã có trong dependencies)
+python -m trainer --csv /path/PS_20174392719_1491204439457_log.csv --out models/paysim-tabular-v1 --version paysim-v1
+```
+
+Luồng: đọc CSV (kiểm SHA256 và từng dòng) → chia 70/15/15 theo step → dựng đặc trưng nhân quả bằng numpy → huấn luyện
+Logistic Regression, Random Forest, Hist Gradient Boosting, Isolation Forest và GATv2 (đồ thị cửa sổ 5 step) → chọn mô hình
+theo **F1 trên validation** (test không dùng để chọn) → xuất mô hình servable tốt nhất thành bundle numpy → kiểm tra
+`app.paysim_model` tái tạo đúng điểm của scikit-learn trước khi giữ bundle. `selection.json` ghi chỉ số của mọi ứng viên.
+GATv2 là ứng viên để so sánh; nếu nó thắng mà chưa có định dạng bundle, `selection.json` ghi rõ và bundle vẫn là mô hình
+servable tốt nhất.
+
 ## Cấu hình
 
 Copy `.env.example` and change the values for the environment where the worker

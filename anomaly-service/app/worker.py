@@ -8,6 +8,7 @@ from prometheus_client import Counter, Gauge, Histogram
 from .contracts import ContractError, build_risk_event
 from .events import InputError, select_trigger_event
 from .history import EventStoreHistory
+from .paysim_model import PaySimBundlePredictor, bundle_family
 from .predictor import LocalBundlePredictor
 from .publisher import KafkaOutputPublisher
 from .timeutil import microseconds
@@ -53,12 +54,15 @@ def run(config, *, consumer=None, predictor=None, output=None, training=None):
     producer = None
     if predictor is None:
         history = EventStoreHistory.from_uri(config.eventstore_uri, config.eventstore_stream)
-        predictor = LocalBundlePredictor(
-            config.model_bundle_path,
-            history,
-            gatv2_src_path=config.gatv2_src_path,
-            device=config.model_device,
-        )
+        if bundle_family(config.model_bundle_path) == "paysim-tabular":
+            predictor = PaySimBundlePredictor(config.model_bundle_path, history)
+        else:
+            predictor = LocalBundlePredictor(
+                config.model_bundle_path,
+                history,
+                gatv2_src_path=config.gatv2_src_path,
+                device=config.model_device,
+            )
     if (output is None or training is None) and consumer is None:
         from kafka import KafkaProducer
 
