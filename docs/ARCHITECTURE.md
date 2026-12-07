@@ -13,7 +13,7 @@
 `consumer-mock/` là Kafka consumer giả lập độc lập cho model pipeline, chạy ngoài `server/`.
 `anomaly-service/` là publisher Python chạy riêng: consume trigger
 `TransferCreated` từ Kafka, đọc event gốc + history từ EventStoreDB, chạy bundle
-GATv2 local, publish risk response và training record.
+mô hình local (Hist Gradient Boosting, bundle `paysim-tabular`), publish risk response và training record.
 
 ## Layers
 
@@ -59,10 +59,10 @@ toàn bộ transaction history cho mỗi event. `consumer-mock` đọc `model_fe
 cùng account number, authentication và metadata thiết bị từ envelope. Client gửi
 `X-Device-ID` và `X-Platform`; giá trị thiếu được chuyển thành `UNKNOWN`.
 
-Publisher GATv2 tại `anomaly-service` không dùng payload Kafka để dựng feature
+Publisher tại `anomaly-service` không dùng payload Kafka để dựng feature
 vì relay đã pseudonymize account/device ID. Service này dùng `TransferCreated` trên
 Kafka làm trigger, đọc raw event + toàn bộ transfer history trước `occurredAt` từ
-EventStoreDB, rồi chạy `ReplayPredictor` trên bundle GATv2 đã export. Kết quả được
+EventStoreDB, rồi chạy predictor của bundle đã nạp (`paysim-tabular`; bundle GATv2 cũ vẫn nạp được). Kết quả được
 publish vào `anomaly.bank.risk-decisions.v1`; API server lưu assessment vào
 `risk_decisions` để monitoring/admin dashboard. Training record được ghi JSONL và
 publish vào `anomaly.model.training.v1`. Record này chứa request gốc + response +

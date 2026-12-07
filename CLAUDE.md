@@ -9,7 +9,7 @@ Banking app with transfer anomaly detection. Monorepo; the root has no Makefile,
 - `server/`: Go 1.25 backend
 - `client/`: Yarn 1 workspace with two Tauri 2 + React 19 apps, `mobile/` (consumer, Android + Linux) and `desktop/` (admin). Vite, Vitest, ESLint, TypeScript, Nix and the lockfile are shared at `client/`.
 - `kyc-service/`: Python 3.11 FastAPI face verification and liveness
-- `anomaly-service/`: Python 3.11 Kafka worker running the GATv2 model
+- `anomaly-service/`: Python 3.11 Kafka worker running the PaySim Hist Gradient Boosting model (`trainer/` trains and bundles it)
 - `consumer-mock/`: standalone Go consumer that mocks the model service
 - `deploy/swarm/`: Docker Swarm ML stack, autoscaler, k6 load test
 - `docs/` (`ARCHITECTURE.md`, `MODEL_FEATURES.md`, `INFRA.md`, `FEATURE.md`), `specs/` (internal design notes), `server/README.md` (the main backend reference)
@@ -96,7 +96,7 @@ EventStoreDB (KurrentDB client) is the source of truth for accounts, KYC, balanc
 ### Risk pipeline
 
 1. `cmd/relay` holds the `kafka-publisher` persistent subscription on `banking`. It enriches `TransferCreated` with `model_features` from an incremental Mongo feature state and publishes to `anomaly.bank.events.v1`, acknowledging only after Kafka confirms.
-2. `anomaly-service` treats that Kafka message as a trigger only. It reads the raw event and prior transfer history from EventStoreDB, then runs the local GATv2 bundle.
+2. `anomaly-service` treats that Kafka message as a trigger only. It reads the raw event and prior transfer history from EventStoreDB, then runs the local model bundle (`paysim-tabular`).
 3. It publishes to `anomaly.bank.risk-decisions.v1`, HMAC-signed with `KAFKA_RISK_DECISION_SIGNING_KEY`, and training records to `anomaly.model.training.v1`.
 4. The API verifies the signature and stores assessments in `risk_decisions` for the admin dashboard (served over SSE).
 

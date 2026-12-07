@@ -88,13 +88,13 @@ Bao gồm API, projector, relay, notifier, KYC service, Kafka, EventStoreDB, Mon
 
 Chi tiết API: `server/README.md`. Tài khoản admin demo (`admin.staff`) được tạo bởi seeder, mật khẩu lấy từ `ANOMALY_DEMO_ADMIN_PASSWORD` trong `server/.env`.
 
-### 4. Anomaly service (mô hình GATv2)
+### 4. Anomaly service (mô hình PaySim Hist Gradient Boosting)
 
 ```bash
 make -C deploy/swarm build-ml    # tạo image anomaly-ml-service:swarm
 ```
 
-Dockerfile cần mã nguồn mô hình `GATv2/` nằm cùng cấp với thư mục `anomaly/` (không đóng kèm trong file nén). Clone về trước khi build:
+Dockerfile hiện vẫn copy mã nguồn `GATv2/` (chỉ bundle GATv2 cũ cần khi chạy), nên thư mục này phải nằm cùng cấp với thư mục `anomaly/` (không đóng kèm trong file nén). Clone về trước khi build:
 
 ```bash
 # từ thư mục cha của anomaly/
@@ -102,7 +102,7 @@ git clone https://github.com/pdmh18/GATv2.git GATv2
 make -C anomaly/deploy/swarm build-ml
 ```
 
-(Xem thêm `anomaly-service/README.md`, mục Docker image.)
+Để chạy mô hình PaySim, đặt `MODEL_BUNDLE_PATH=./models/paysim-tabular-v1` (xem `anomaly-service/README.md`, mục Model bundle và Docker image).
 
 Trọng số mô hình, bundle và ngưỡng đã hiệu chỉnh nằm ngoài mã nguồn (`anomaly-service/models`, `anomaly-service/data`); hãy giữ nguyên các thư mục này. KYC chế độ thật cũng cần model ở `kyc-service/models` (mount qua `KYC_MODEL_DIR`). Khi chưa có, dùng `consumer-mock/` để mô phỏng.
 
