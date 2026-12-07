@@ -10,7 +10,7 @@ else
 MIGRATE_CMD := go run ./cmd/migrate
 endif
 
-.PHONY: help start-app start-worker start-notifier start-loan-reminder start-relay start-api seed seed-anomaly-data add-money migrate migrate-up migrate-up-one migrate-new migrate-version migrate-status migrate-down test test-api test-account-e2e
+.PHONY: help start-app start-worker start-notifier start-loan-reminder start-relay start-api seed seed-anomaly-data seed-paysim-demo add-money migrate migrate-up migrate-up-one migrate-new migrate-version migrate-status migrate-down test test-api test-account-e2e
 
 start-app:
 	docker compose --profile app up --build
@@ -33,6 +33,7 @@ help:
 	@echo "  start-api         Run API development"
 	@echo "  seed              Run all registered development seeders"
 	@echo "  seed-anomaly-data Import the generated A-F anomaly fixture into EventStoreDB"
+	@echo "  seed-paysim-demo  Generate and import the PaySim demo accounts (known and new receiver) into EventStoreDB"
 	@echo "  add-money         Add AMOUNT to an account: make add-money ACCOUNT_NO=<no_account> AMOUNT=<amount>"
 	@echo "  migrate           Alias for migrate-up"
 	@echo "  migrate-up        Apply all pending migrations"
@@ -96,6 +97,11 @@ seed:
 
 seed-anomaly-data:
 	go run ./cmd/seed-anomaly-data
+
+# Needs the compose stack (EventStoreDB, Mongo) running. Development only.
+seed-paysim-demo:
+	python3 ../tools/test-data/generate_paysim_demo.py --output ../tools/test-data/output/paysim-demo.json
+	APP_ENV=development SEED_DEMO_ENABLED=true SEED_ANOMALY_ALLOW_TARGET=true go run ./cmd/seed-anomaly-data -file ../tools/test-data/output/paysim-demo.json -manifest ../tools/test-data/output/paysim-demo.imported.json
 
 add-money:
 	go run ./cmd/add-money -account-no "$(ACCOUNT_NO)" -amount "$(AMOUNT)"

@@ -176,7 +176,7 @@ docker swarm init --advertise-addr <manager-ip>
 docker stack deploy -c ml-stack.yml ml
 ```
 
-The ML image must also contain the compatible `GATv2/src` package at
+The ML image currently also copies the `GATv2/src` package (needed only by the legacy GATv2 bundle; the PaySim bundle needs just numpy) at
 `/opt/GATv2/src`; provide that source in the image build context or publish a
 prebuilt image as `ML_SERVICE_IMAGE`. The default `ML_SERVICE_NAME` is
 `ml_ml-service` matching stack name `ml`; override `ML_SERVICE_NAME` if deploying

@@ -8,7 +8,7 @@ Backend cho Anomaly, gồm HTTP API, banking projection worker và adapter hạ 
 - [Architecture](../docs/ARCHITECTURE.md): cấu trúc layer, executable, và runtime flow
 - [Transaction API for frontend](docs/transactions-api.md): request/response, OTP, retry, filters và mã lỗi
 - [Admin transaction report contract](docs/admin-transaction-report-contract.md): semantics và kiểm thử báo cáo giao dịch/rủi ro (#223); contract mới thay thế hoàn toàn response cũ, không có query chọn version
-- [Anomaly service](../anomaly-service/README.md): publisher GATv2, inference từ bundle local và training records
+- [Anomaly service](../anomaly-service/README.md): publisher chấm điểm, inference từ bundle local và training records
 - [Features](../docs/FEATURE.md): feature hiện có và phạm vi test
 - [Infrastructure](../docs/INFRA.md): service local, env, port, workflow vận hành
 
@@ -212,9 +212,9 @@ cd ../consumer-mock
 go run .
 ```
 
-Publisher GATv2 nằm tại `anomaly-service` và chạy như một service riêng. Service
+Publisher chấm điểm nằm tại `anomaly-service` và chạy như một service riêng. Service
 này dùng Kafka `TransferCreated` làm trigger, đọc event gốc + history từ
-EventStoreDB, chạy bundle GATv2 local rồi publish assessment `ModelResponse` cùng
+EventStoreDB, chạy bundle mô hình local (Hist Gradient Boosting) rồi publish assessment `ModelResponse` cùng
 HMAC `signature` vào `anomaly.bank.risk-decisions.v1`, cùng training record. Server
 suy ra ALLOW/BLOCK từ `risk_score`; lỗi inference giữ offset để retry. Server
 xác minh chữ ký trước khi lưu `risk_decisions`. Dừng `consumer-mock`
@@ -557,9 +557,9 @@ schema/indexes. Do not delete EventStoreDB data to rebuild MongoDB.
 
 ### External training repository
 
-Model training lives in the external GATv2 repository. This repo owns the
-canonical journal and business projections. `anomaly-service` only publishes
-predictions and training records; it loads an exported GATv2 bundle and does not
+Model training lives in `anomaly-service/trainer` (PaySim, scored on a time split). This repo owns the
+canonical journal and business projections. At runtime `anomaly-service` only publishes
+predictions and training records; it loads the exported bundle (`paysim-tabular-v1`) and does not
 train or label data.
 
 The external consumer subscribes to `banking`, filters the four transfer lifecycle
