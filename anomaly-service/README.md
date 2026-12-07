@@ -1,8 +1,9 @@
 # Anomaly Service
 
-Kafka publisher cho model GATv2: nhận trigger `TransferCreated`, đọc event gốc +
-lịch sử từ EventStoreDB, chạy inference bằng bundle GATv2 local, publish kết quả
-và ghi dữ liệu phục vụ retrain.
+Kafka publisher chấm điểm rủi ro: nhận trigger `TransferCreated`, đọc event gốc +
+lịch sử từ EventStoreDB, chạy inference bằng bundle mô hình local, publish kết quả
+và ghi dữ liệu phục vụ retrain. Mô hình đang dùng là **Hist Gradient Boosting** trong bundle
+`paysim-tabular`, được huấn luyện và chọn ngay trong service này (xem bên dưới).
 
 ## Nguồn request và history
 
@@ -11,7 +12,7 @@ Relay giữ nguyên payload banking khi publish Kafka, bao gồm account/device 
 lịch sử trước thời điểm request trực tiếp từ EventStoreDB stream `banking`.
 Cách này dùng cùng source of truth cho cả request và history. Server hiện chưa có
 HTTP history API cho Python; reader có thể thay thế nếu API đó được bổ sung.
-Bundle/scaler vẫn là artifact GATv2 đã export, không train lại.
+Bundle mặc định cho demo là `models/paysim-tabular-v1`, huấn luyện bằng `trainer/` trên PaySim.
 
 ## Luồng
 
@@ -20,7 +21,7 @@ TransferCreated
   → relay publish Kafka (giữ nguyên payload banking)
   → anomaly-service consume TransferCreated
   → đọc raw request + toàn bộ transfer event trước occurredAt từ EventStoreDB
-  → GATv2 ReplayPredictor (bundle local)
+  → predictor của bundle local (paysim-tabular; bundle GATv2 cũ vẫn nạp được)
   → ký HMAC, publish assessment vào anomaly.bank.risk-decisions.v1
   → ghi JSONL + publish anomaly.model.training.v1
   → commit Kafka offset
@@ -57,45 +58,20 @@ cũ do mock tạo không được worker ghi đè; dùng giao dịch mới để
 
 ## Model bundle
 
-`MODEL_BUNDLE_PATH` trỏ tới thư mục bundle do GATv2 export, gồm:
+`MODEL_BUNDLE_PATH` trỏ tới thư mục bundle; service chọn predictor theo `family` trong `bundle.json`.
+**Hãy đặt rõ** `MODEL_BUNDLE_PATH=./models/paysim-tabular-v1`. Nếu bỏ trống, service vẫn quay về bundle
+`models/gatv2-1m-baseline-v1` đi kèm (giữ để tương thích). Đường dẫn tương đối tính từ thư mục chạy lệnh.
 
-```text
-bundle.json
-model.pt
-manifest.json
-preprocessing.json
-node_preprocessing.json
-nodes.json
-selection.json
-```
+### Bundle PaySim (tabular)
 
-Service dùng đúng `ReplayPredictor` của GATv2. Cần cài dependencies của GATv2
-(`torch`, `numpy`) và cung cấp source path:
-
-```env
-MODEL_BUNDLE_PATH=./models/gatv2-1m-baseline-v1
-GATV2_SRC_PATH=../../GATv2/src
-MODEL_DEVICE=cpu
-```
-
-Nếu `fraud_pipeline` đã được cài trong environment, có thể bỏ `GATV2_SRC_PATH`.
-Đường dẫn tương đối được tính từ thư mục chạy lệnh. Khi không đặt
-`MODEL_BUNDLE_PATH`, service dùng bundle `models/gatv2-1m-baseline-v1` đi kèm,
-được resolve theo vị trí module, không phụ thuộc thư mục chạy lệnh.
-Source GATv2 vẫn là dependency ngoài, cần cung cấp theo hướng dẫn trên.
-
-## Model bundle PaySim (tabular)
-
-Ngoài bundle GATv2, service nạp được bundle `paysim-tabular` (không cần torch, chỉ numpy). Service tự chọn
-predictor theo `family` trong `bundle.json`. Bundle đi kèm: `models/paysim-tabular-v1`.
+Bundle `paysim-tabular` chỉ cần numpy, không cần torch. Bundle đi kèm: `models/paysim-tabular-v1`.
 
 ```env
 MODEL_BUNDLE_PATH=./models/paysim-tabular-v1
 ```
 
 - Mô hình: Hist Gradient Boosting (200 cây), huấn luyện bằng `trainer/` trên PaySim, chia 70/15/15 theo step, **không dùng số dư**.
-  Thắng cả 5 ứng viên theo F1 validation (HGB 0,529; Random Forest 0,420; Logistic Regression 0,416; Isolation Forest 0,293;
-  GATv2 0,102 sau 3 epoch, 0,111 sau 12 epoch); F1 test 55,4%, Precision 83,3%, Recall 41,5%, AP 0,648. Chi tiết trong `selection.json`. Số dư không có trong lịch sử `banking`, nên bundle dùng số dư sẽ bị từ chối khi nạp.
+  Thắng các ứng viên khác theo F1 validation (HGB 0,529; Random Forest 0,420; Logistic Regression 0,416; Isolation Forest 0,293); F1 test 55,4%, Precision 83,3%, Recall 41,5%, AP 0,648. Chi tiết trong `selection.json`. Số dư không có trong lịch sử `banking`, nên bundle dùng số dư sẽ bị từ chối khi nạp.
 - Đặc trưng dựng từ `TransferCreated` và các request trước tới cùng tài khoản đích: số tiền, giờ trong ngày (UTC+7), số giao dịch
   nhận trong 1/24/168 giờ, tổng và trung bình số tiền, khoảng cách giờ tới giao dịch trước. Cửa sổ tính theo giờ và chỉ thấy các giờ
   trước giờ của request, đúng như lúc huấn luyện.
@@ -108,7 +84,26 @@ MODEL_BUNDLE_PATH=./models/paysim-tabular-v1
 - Điểm là điểm có trọng số lớp, chưa phải xác suất gian lận đã hiệu chỉnh.
 - `top_factors` và `scenarios` (trace-only, không ký) do `app/paysim_explain.py` sinh từ chính đầu vào của mô hình: số tiền, giờ trong ngày và lịch sử
   của tài khoản nhận. Kịch bản: `RECEIVER_BURST`, `AMOUNT_SPIKE_VS_RECEIVER`, `LARGE_TO_NEW_RECEIVER`, `LARGE_AT_NIGHT`. Ngưỡng của luật là điểm khởi đầu,
-  chưa tinh chỉnh trên nhãn gian lận; lý do viết bằng tiếng Việt và trích số thật như đường GATv2.
+  chưa tinh chỉnh trên nhãn gian lận; lý do viết bằng tiếng Việt và trích số thật từ đầu vào của mô hình.
+
+### Bundle GATv2 (cũ, tùy chọn)
+
+Service vẫn nạp được bundle do repo GATv2 export (`bundle.json`, `model.pt`, `manifest.json`,
+`preprocessing.json`, `node_preprocessing.json`, `nodes.json`, `selection.json`) qua `ReplayPredictor`. Cần torch,
+numpy và source `GATv2/src`:
+
+```env
+MODEL_BUNDLE_PATH=./models/gatv2-1m-baseline-v1
+GATV2_SRC_PATH=../../GATv2/src
+MODEL_DEVICE=cpu
+```
+
+Nếu `fraud_pipeline` đã được cài trong environment, có thể bỏ `GATV2_SRC_PATH`. Các mục "Verify model thật", test weights và
+benchmark bên dưới nói về bundle GATv2 cũ này. Đề tài không còn dùng GATv2 làm mô hình chính.
+
+### Nạp tài khoản demo bất thường
+
+`make -C server seed-paysim-demo` (cần stack Compose đang chạy) sinh và nhập 3 tài khoản: `demo.sender` (người chuyển, 500 triệu), `demo.regular` (người nhận quen, 8 giao dịch nhận trong 4 ngày qua) và `demo.newreceiver` (người nhận mới). Mật khẩu `DemoLocal@123`, CCCD `079300000001`–`079300000003`; số tài khoản được in ra khi nhập. Chuyển vài triệu tới `demo.regular` cho điểm thấp (ALLOW); chuyển số lớn tới `demo.newreceiver` cho điểm cao (BLOCK). Lịch sử kết thúc 1 giờ trước lúc nhập nên cần demo ngay sau khi nạp. Mã sinh fixture: `tools/test-data/generate_paysim_demo.py`.
 
 ### Đã chạy end-to-end (30/11/2026)
 
@@ -127,18 +122,18 @@ thì điểm rất thấp kể cả số tiền lớn, vì PaySim không có gia
 
 ## Huấn luyện trong anomaly-service
 
-Toàn bộ huấn luyện nằm trong gói `trainer/` của service này (không cần Spark, GATv2 repo hay kafka-learning):
+Toàn bộ huấn luyện nằm trong gói `trainer/` của service này (không cần Spark, repo GATv2 hay kafka-learning):
 
 ```bash
-pip install -e '.[train]'    # pandas, scikit-learn; GATv2 cần thêm torch (đã có trong dependencies)
+pip install -e '.[train]'    # pandas, scikit-learn (torch chỉ cần nếu chạy ứng viên GATv2 tham khảo)
 python -m trainer --csv /path/PS_20174392719_1491204439457_log.csv --out models/paysim-tabular-v1 --version paysim-v1
 ```
 
 Luồng: đọc CSV (kiểm SHA256 và từng dòng) → chia 70/15/15 theo step → dựng đặc trưng nhân quả bằng numpy → huấn luyện
-Logistic Regression, Random Forest, Hist Gradient Boosting, Isolation Forest và GATv2 (đồ thị cửa sổ 5 step) → chọn mô hình
+Logistic Regression, Random Forest, Hist Gradient Boosting và Isolation Forest (trainer còn chạy thêm một ứng viên GATv2 chỉ để tham khảo) → chọn mô hình
 theo **F1 trên validation** (test không dùng để chọn) → xuất mô hình servable tốt nhất thành bundle numpy → kiểm tra
 `app.paysim_model` tái tạo đúng điểm của scikit-learn trước khi giữ bundle. `selection.json` ghi chỉ số của mọi ứng viên.
-GATv2 là ứng viên để so sánh; nếu nó thắng mà chưa có định dạng bundle, `selection.json` ghi rõ và bundle vẫn là mô hình
+Ứng viên nào chưa có định dạng bundle servable (như GATv2) thì `selection.json` ghi rõ và bundle vẫn là mô hình
 servable tốt nhất.
 
 ## Cấu hình
@@ -157,8 +152,9 @@ KAFKA_AUTO_OFFSET_RESET=earliest
 KAFKA_DELIVERY_TIMEOUT_SECONDS=30
 KAFKA_RISK_DECISION_SIGNING_KEY=<shared-secret-generated-once>
 
-MODEL_BUNDLE_PATH=./models/gatv2-1m-baseline-v1
-GATV2_SRC_PATH=../../GATv2/src
+MODEL_BUNDLE_PATH=./models/paysim-tabular-v1
+# Chỉ cần cho bundle GATv2 cũ:
+# GATV2_SRC_PATH=../../GATv2/src
 MODEL_DEVICE=cpu
 
 EVENTSTORE_URI=esdb://localhost:2113?tls=false
@@ -247,7 +243,7 @@ luồng decision này:
 The Swarm autoscaler uses Kafka consumer lag as its primary signal. Prometheus
 and the Kafka exporter collect that lag; CPU is not used as the scaling trigger.
 
-Yêu cầu: Kafka, EventStoreDB và bundle GATv2 đã sẵn sàng. Không cần model HTTP
+Yêu cầu: Kafka, EventStoreDB và một bundle mô hình (mặc định `paysim-tabular-v1`). Không cần model HTTP
 service.
 
 Nếu chỉ chạy CPU và muốn tránh tải CUDA, cài torch từ CPU index trước:
@@ -259,7 +255,7 @@ pip install -e '.[dev]'
 
 ## Docker image
 
-The Dockerfile expects this layout in the build context parent:
+The Dockerfile currently still copies the GATv2 source, so it expects this layout in the build context parent (only the legacy GATv2 bundle needs it at runtime):
 
 ```text
 git/
@@ -268,7 +264,8 @@ git/
 ```
 
 Build from the `git/` directory so the image contains the matching GATv2
-source. `network.host` is required in this environment because Docker's bridge
+source. The image defaults to the legacy GATv2 bundle; set
+`MODEL_BUNDLE_PATH=/app/models/paysim-tabular-v1` (for example in `ml-stack.yml`) to run the PaySim model, since the whole `models/` directory is copied. `network.host` is required in this environment because Docker's bridge
 DNS cannot resolve PyPI:
 
 ```bash
@@ -286,7 +283,7 @@ The ML service is deployed separately from the local API Compose stack. It does
 not expose a prediction HTTP endpoint; Kafka is its input and output interface.
 The stack contains:
 
-- `ml-service`: Kafka consumer and GATv2 inference worker
+- `ml-service`: Kafka consumer and model inference worker (PaySim tabular by default in docs; legacy GATv2 bundle if `MODEL_BUNDLE_PATH` is not overridden)
 - `kafka-exporter`: exposes consumer-group lag
 - `prometheus`: scrapes worker metrics and lag
 - `ml-autoscaler`: calls the Docker API to change worker replicas
@@ -413,7 +410,7 @@ db.risk_decision_rejections.find({created_at: {$gte: new Date(Date.now() - 5*60*
 
 ### Verify model thật
 
-Dừng `consumer-mock`. Chạy worker với dependencies Python/GATv2 và bundle tương thích,
+Dừng `consumer-mock`. Chạy worker với bundle mô hình (`paysim-tabular-v1`, hoặc bundle GATv2 cũ cùng dependencies của nó),
 đợi worker nhận partition rồi tạo transfer mới trên app. Kiểm tra log
 `assessment published`, `model assessment stored`, và
 JSONL `request.payload.ip_address` (khi server quan sát được IP). Bundle hiện tại
@@ -610,7 +607,7 @@ Ghi JSONL tại `TRAINING_DATA_PATH` và publish cùng record lên
 - Record **không phải label**. Muốn train supervised, cần join với outcome sau
   này (`TransferCompleted`, `TransferCancelled`, điều tra/chargeback...) theo
   `transaction_id`, và chỉ dùng thông tin có sau `occurred_at` làm label.
-- Muốn tái tạo feature GATv2, replay lịch sử EventStoreDB trước `occurred_at`;
+- Muốn tái tạo feature của mô hình, replay lịch sử EventStoreDB trước `occurred_at`;
   không dùng lại `response` làm feature (leakage).
 
 ## Giới hạn hiện tại
@@ -620,21 +617,21 @@ Ghi JSONL tại `TRAINING_DATA_PATH` và publish cùng record lên
 - Chỉ score `TransferCreated`. Nếu muốn score lúc `TransferCompleted`, cần model
   và feature policy train theo thời điểm đó; không dùng lại model request-time.
 - Kafka relay enrich `model_features` cho trigger; service này không dùng
-  `model_features`, GATv2 tự tính từ history.
+  `model_features`, mô hình tự tính từ history.
 - Chưa có DLQ. Trigger sai định dạng được log và commit; lỗi xử lý/model/history
   giữ offset và dừng worker, cần restart/giám sát. Lỗi xử lý vĩnh viễn cần được
   operator khắc phục trước khi retry, tránh restart loop.
 - Output decision và HMAC bám theo consumer Go; cần cùng signing key/topic ở
-  hai bên. Vẫn cần xác minh Kafka E2E sau khi cập nhật source serving GATv2.
+  hai bên. Với bundle PaySim, Kafka E2E đã được chạy (xem mục "Đã chạy end-to-end"); bundle GATv2 cũ cần xác minh lại nếu dùng.
 - Benchmark inference cục bộ dùng request tổng hợp; latency online và chất lượng
   trên dữ liệu thật chưa được kiểm chứng.
 - `TRAINING_DATA_PATH` và topic training chứa account/device ID gốc (không bị
-  pseudonymize) vì cần cho graph GATv2. Cần giới hạn quyền đọc, retention và mã
+  pseudonymize) vì cần để dựng lịch sử theo tài khoản. Cần giới hạn quyền đọc, retention và mã
   hóa phù hợp; risk topic thì chỉ chứa transaction ID và kết quả model.
 - Lần chạy đầu với `KAFKA_AUTO_OFFSET_RESET=earliest` sẽ replay toàn bộ topic
   input. Nếu topic đã có nhiều dữ liệu, nên đặt `latest` hoặc xóa consumer group
   trước khi chạy.
-- **Account identity:** input model có `sourceAccountId`/`destinationAccountId`.
+- **Account identity (bundle GATv2 cũ):** input model có `sourceAccountId`/`destinationAccountId`.
   Predictor GATv2 có capability `distinct-account-nodes-v1` dựng node account mới
   theo request + history đã validate, mỗi ID một node; không đổi ObjectID thành
   UUID training, không gộp account mới vào `__unknown__`. Bundle và scaler giữ
